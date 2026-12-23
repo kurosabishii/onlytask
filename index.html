@@ -134,7 +134,7 @@
   const hasSupabase = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
   let USER_ID = hasSupabase ? null : String(fallbackId);
   let authReady = !hasSupabase;
-  const USER_NAME = telegramUser ? [telegramUser.first_name, telegramUser.last_name].filter(Boolean).join(" ") : (localStorage.getItem("onlytask_test_name") || "Гость");
+  let USER_NAME = telegramUser ? [telegramUser.first_name, telegramUser.last_name].filter(Boolean).join(" ") : (localStorage.getItem("onlytask_test_name") || "Гость");
   document.getElementById("userLabel").textContent = USER_NAME;
   
   const db = hasSupabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
@@ -359,7 +359,7 @@
       const { data: sessionData } = await db.auth.getSession();
       let session = sessionData?.session;
       if (!session) {
-        const { data, error } = await db.auth.signInAnonymously({ options: { data: { telegram_id: telegramUser?.id ? String(telegramUser.id) : null, display_name: USER_NAME } } });
+        const { data, error } = await db.auth.signInAnonymously({ options: { data: { display_name: USER_NAME } } });
         if (error) {
           document.getElementById("modeNotice").textContent = "Не удалось войти в Supabase: " + error.message;
           toast("Не удалось создать сессию Supabase: " + error.message);
@@ -374,11 +374,26 @@
       USER_ID = session.user.id;
       authReady = true;
       if (telegramUser?.id) {
-        const { error: profileError } = await db.from("profiles").upsert(
-          { user_id: USER_ID, telegram_id: String(telegramUser.id), display_name: USER_NAME },
-          { onConflict: "user_id" }
-        );
-        if (profileError) console.warn("Не удалось сохранить Telegram-профиль:", profileError.message);
+        const initData = tg?.initData;
+
+        if (!initData) {
+          toast("Не удалось получить данные Telegram для проверки.");
+          return;
+        }
+
+        const { data: verificationData, error: verificationError } =
+          await db.functions.invoke("verify-telegram", {
+            body: { initData }
+          });
+
+        if (verificationError || !verificationData?.success) {
+          console.error("Telegram verification failed:", verificationError);
+          toast("Не удалось подтвердить Telegram. Попробуй открыть приложение заново.");
+          return;
+        }
+
+        USER_NAME = verificationData.display_name || USER_NAME;
+        document.getElementById("userLabel").textContent = USER_NAME;
       }
     }
     if (hasSupabase && !authReady) {
