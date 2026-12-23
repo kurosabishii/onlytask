@@ -131,11 +131,12 @@
   localStorage.setItem("onlytask_test_user_id", fallbackId);
   // При подключённом Supabase используем только UUID из Auth-сессии.
   // До завершения входа USER_ID остаётся пустым, чтобы browser-* никогда не ушёл в uuid-колонку.
+  const hasSupabase = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
   let USER_ID = hasSupabase ? null : String(fallbackId);
   let authReady = !hasSupabase;
   const USER_NAME = telegramUser ? [telegramUser.first_name, telegramUser.last_name].filter(Boolean).join(" ") : (localStorage.getItem("onlytask_test_name") || "Гость");
   document.getElementById("userLabel").textContent = USER_NAME;
-  const hasSupabase = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
+  
   const db = hasSupabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
   let personal = [], shared = [], room = null, activeTab = "personal", channel = null;
